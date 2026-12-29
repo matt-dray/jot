@@ -3,6 +3,7 @@ import datetime as dt
 import json
 from pathlib import Path
 
+import pytest
 from dateutil.tz import tzlocal
 
 from jot import files
@@ -76,3 +77,30 @@ def test_create_jot_file_md(tmp_path: Path):
 
     assert jot.exists()
     assert jot.name == "spam.md"
+
+
+@pytest.mark.parametrize(
+    ("quote", "name"), [('"', "Sam's notes.txt"), ("'", "notes.md")]
+)
+def test_create_jot_file_quoted(tmp_path: Path, quote: str, name: str):
+    path = tmp_path / "my notes" / name
+    replies = iter([f"{quote}{path}{quote}"])
+
+    jot = files.create_jot_file(prompt_user=lambda _: next(replies))
+
+    assert jot == path.resolve()
+    assert path.is_file()
+
+
+def test_create_jot_file_retries_mismatched_quotes(tmp_path: Path):
+    existing = tmp_path / "existing.txt"
+    existing.write_text("keep this")
+    mismatched = "'" + str(tmp_path / "wrong.txt") + '"'
+    replies = iter(["", mismatched, f'"{existing}"', "y"])
+
+    def prompt(_, **kwargs):
+        return next(replies)
+
+    assert files.create_jot_file(prompt_user=prompt) == existing.resolve()
+    assert existing.read_text() == "keep this"
+    assert list(replies) == []  # The confirmation prompt consumed "y".

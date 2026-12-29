@@ -141,11 +141,19 @@ def create_jot_file(prompt_user=Prompt.ask) -> Path:
             ":pencil: Provide a path for the jot file (.txt or .md)"
         )
 
-        if Path(jot_path_str).suffix not in [".txt", ".md"]:
+        if (
+            len(jot_path_str) >= 2
+            and jot_path_str[0] in ("'", '"')
+            and jot_path_str[-1] == jot_path_str[0]
+        ):
+            jot_path_str = jot_path_str[1:-1]
+
+        jot_path = Path(jot_path_str)
+        if jot_path.suffix not in [".txt", ".md"]:
             console.print(":x: You must provide a .txt or .md file path. Try again.")
             continue
 
-        jot_path = Path(jot_path_str).expanduser().resolve()
+        jot_path = jot_path.expanduser().resolve()
 
         if jot_path.exists():
             confirm = prompt_user(
